@@ -107,6 +107,9 @@ fn from_self(work: &Path) -> Result<String, String> {
     }
     let (mut done, mut errs) = (vec![], vec![]);
     for (name, bytes) in PAYLOAD.iter() {
+        if bytes.is_empty() {
+            continue; // debug build without payload\ (see build.rs): an empty "update" would overwrite the installed exe
+        }
         let sha = sha256_hex(bytes);
         let stale: Vec<PathBuf> = targets(name).into_iter().filter(|t| fs::read(t).is_ok_and(|b| sha256_hex(&b) != sha)).collect();
         if stale.is_empty() {

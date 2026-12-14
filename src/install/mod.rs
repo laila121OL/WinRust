@@ -98,6 +98,10 @@ pub(crate) fn with_payload<T>(need: &[&str], f: impl FnOnce(&Path) -> Result<T, 
     let disk = disk_payload();
     let unpack = |n: &&str| -> Result<(), String> {
         let bytes = PAYLOAD.iter().find(|(m, _)| m == n).ok_or(tf!("нет {n} в сборке", "{n} is missing from the build", ja: "{n} がビルドに含まれていません", pt: "{n} não está na compilação", zh: "构建中缺少 {n}"))?.1;
+        if bytes.is_empty() && !disk.as_ref().is_some_and(|p| p.join(n).is_file()) {
+            // a debug build made without payload\ (build.rs embeds an empty placeholder): never write an empty exe into Program Files
+            return Err(tf!("{n}: сборка без payload (запустите scripts\\build-plugins.ps1)", "{n}: built without payload (run scripts\\build-plugins.ps1)", ja: "{n}: payload なしでビルドされています (scripts\\build-plugins.ps1 を実行)", pt: "{n}: compilado sem payload (execute scripts\\build-plugins.ps1)", zh: "{n}：构建时没有 payload（请运行 scripts\\build-plugins.ps1）"));
+        }
         match disk.as_ref().map(|p| p.join(n)).filter(|p| p.is_file()) {
             Some(src) => {
                 log(&tf!("{n}: из {}", "{n}: from {}", ja: "{n}: {} から", pt: "{n}: de {}", zh: "{n}：来自 {}", src.display()));

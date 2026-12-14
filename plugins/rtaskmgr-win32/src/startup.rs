@@ -163,17 +163,16 @@ pub fn set_enabled(it: &Item, on: bool) -> Result<(), u32> {
     match it.source {
         TASK => return cmd_ok("schtasks.exe", &["/change", "/tn", &it.name, if on { "/enable" } else { "/disable" }]),
         SERVICE => {
-            cmd_ok("sc.exe", &["config", &it.name, "start=", if on { "auto" } else { "demand" }])?;
-            // отключённая здесь служба остаётся в списке: иначе её не включить обратно
-            if let Some(k) = create(HKEY_LOCAL_MACHINE, SVC_OFF) {
-                unsafe {
-                    if on {
-                        RegDeleteValueW(k, w(&it.name).as_ptr());
-                    } else {
-                        let one = 1u32;
-                        RegSetValueExW(k, w(&it.name).as_ptr(), 0, REG_DWORD, &one as *const u32 as *const u8, 4);
-                    }
-                    RegCloseKey(k);
+            if on {
+                cmd_ok("sc.exe", &["config", &it.name, "start=", "auto"])?;
+                svc_off_mark(&it.name, false)?;
+            } else {
+                // отключённая здесь служба остаётся в списке (иначе её не включить обратно): сначала запоминаем, потом отключаем,
+                // а если sc.exe не справился — снимаем пометку, чтобы список не врал
+                svc_off_mark(&it.name, true)?;
+                if let Err(e) = cmd_ok("sc.exe", &["config", &it.name, "start=", "demand"]) {
+                    let _ = svc_off_mark(&it.name, false);
+                    return Err(e);
                 }
             }
             return Ok(());
@@ -269,9 +268,29 @@ const SERVICES_KEY: &str = r"SYSTEM\CurrentControlSet\Services";
 /// Службы, отключённые здесь (Start 2 → 3): имя значения = имя службы.
 const SVC_OFF: &str = r"SOFTWARE\WinRust\rtaskmgr\StartupSvc";
 
-fn create(r: HKEY, path: &str) -> Option<HKEY> {
+/// Ставит (`off`) или снимает пометку «службу отключили мы» в SVC_OFF. Err(код Win32), если реестр не записался;
+/// снять отсутствующую пометку — не ошибка.
+fn svc_off_mark(name: &str, off: bool) -> Result<(), u32> {
+    const NOT_FOUND: u32 = 2; // ERROR_FILE_NOT_FOUND
     let mut k: HKEY = null_mut();
-    (unsafe { RegCreateKeyExW(r, w(path).as_ptr(), 0, null_mut(), 0, KEY_SET_VALUE, null_mut(), &mut k, null_mut()) } == 0).then_some(k)
+    let rc = unsafe { RegCreateKeyExW(HKEY_LOCAL_MACHINE, w(SVC_OFF).as_ptr(), 0, null_mut(), 0, KEY_SET_VALUE, null_mut(), &mut k, null_mut()) } as u32;
+    if rc != 0 {
+        return Err(rc);
+    }
+    let rc = unsafe {
+        if off {
+            let one = 1u32;
+            RegSetValueExW(k, w(name).as_ptr(), 0, REG_DWORD, &one as *const u32 as *const u8, 4)
+        } else {
+            RegDeleteValueW(k, w(name).as_ptr())
+        }
+    } as u32;
+    unsafe { RegCloseKey(k) };
+    match rc {
+        0 => Ok(()),
+        NOT_FOUND if !off => Ok(()),
+        e => Err(e),
+    }
 }
 
 fn dword(k: HKEY, name: &str) -> Option<u32> {

@@ -158,18 +158,18 @@ thread_local! {
 /// January..December in the UI language; Japanese and Chinese name the month by its number (see `month_title`).
 fn month_name(m: i32) -> &'static str {
     [
-        t!("Январь", "January", ja: "1月", pt: "Janeiro", zh: "1月"),
-        t!("Февраль", "February", ja: "2月", pt: "Fevereiro", zh: "2月"),
-        t!("Март", "March", ja: "3月", pt: "Março", zh: "3月"),
-        t!("Апрель", "April", ja: "4月", pt: "Abril", zh: "4月"),
-        t!("Май", "May", ja: "5月", pt: "Maio", zh: "5月"),
-        t!("Июнь", "June", ja: "6月", pt: "Junho", zh: "6月"),
-        t!("Июль", "July", ja: "7月", pt: "Julho", zh: "7月"),
-        t!("Август", "August", ja: "8月", pt: "Agosto", zh: "8月"),
-        t!("Сентябрь", "September", ja: "9月", pt: "Setembro", zh: "9月"),
-        t!("Октябрь", "October", ja: "10月", pt: "Outubro", zh: "10月"),
-        t!("Ноябрь", "November", ja: "11月", pt: "Novembro", zh: "11月"),
-        t!("Декабрь", "December", ja: "12月", pt: "Dezembro", zh: "12月"),
+        t!("Январь", "January", id: "Januari", ja: "1月", pt: "Janeiro", zh: "1月"),
+        t!("Февраль", "February", id: "Februari", ja: "2月", pt: "Fevereiro", zh: "2月"),
+        t!("Март", "March", id: "Maret", ja: "3月", pt: "Março", zh: "3月"),
+        t!("Апрель", "April", id: "April", ja: "4月", pt: "Abril", zh: "4月"),
+        t!("Май", "May", id: "Mei", ja: "5月", pt: "Maio", zh: "5月"),
+        t!("Июнь", "June", id: "Juni", ja: "6月", pt: "Junho", zh: "6月"),
+        t!("Июль", "July", id: "Juli", ja: "7月", pt: "Julho", zh: "7月"),
+        t!("Август", "August", id: "Agustus", ja: "8月", pt: "Agosto", zh: "8月"),
+        t!("Сентябрь", "September", id: "September", ja: "9月", pt: "Setembro", zh: "9月"),
+        t!("Октябрь", "October", id: "Oktober", ja: "10月", pt: "Outubro", zh: "10月"),
+        t!("Ноябрь", "November", id: "November", ja: "11月", pt: "Novembro", zh: "11月"),
+        t!("Декабрь", "December", id: "Desember", ja: "12月", pt: "Dezembro", zh: "12月"),
     ][(m.clamp(1, 12) - 1) as usize]
 }
 
@@ -184,13 +184,13 @@ fn month_title(y: i32, m: i32) -> String {
 /// Weekday initials of the calendar's first row, Monday first.
 fn weekday_initials() -> [&'static str; 7] {
     [
-        t!("Пн", "Mo", ja: "月", pt: "seg", zh: "一"),
-        t!("Вт", "Tu", ja: "火", pt: "ter", zh: "二"),
-        t!("Ср", "We", ja: "水", pt: "qua", zh: "三"),
-        t!("Чт", "Th", ja: "木", pt: "qui", zh: "四"),
-        t!("Пт", "Fr", ja: "金", pt: "sex", zh: "五"),
-        t!("Сб", "Sa", ja: "土", pt: "sáb", zh: "六"),
-        t!("Вс", "Su", ja: "日", pt: "dom", zh: "日"),
+        t!("Пн", "Mo", id: "Sen", ja: "月", pt: "seg", zh: "一"),
+        t!("Вт", "Tu", id: "Sel", ja: "火", pt: "ter", zh: "二"),
+        t!("Ср", "We", id: "Rab", ja: "水", pt: "qua", zh: "三"),
+        t!("Чт", "Th", id: "Kam", ja: "木", pt: "qui", zh: "四"),
+        t!("Пт", "Fr", id: "Jum", ja: "金", pt: "sex", zh: "五"),
+        t!("Сб", "Sa", id: "Sab", ja: "土", pt: "sáb", zh: "六"),
+        t!("Вс", "Su", id: "Min", ja: "日", pt: "dom", zh: "日"),
     ]
 }
 

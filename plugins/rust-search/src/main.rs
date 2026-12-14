@@ -124,7 +124,7 @@ impl Index {
                     })
                 })
                 .collect();
-            jobs.into_iter().flat_map(|j| j.join().unwrap()).collect()
+            jobs.into_iter().flat_map(|j| j.join().unwrap_or_default()).collect()
         })
     }
 
@@ -300,7 +300,7 @@ fn tail(drive: char, sh: &Mutex<Shared>) {
     let mask = USN_REASON_FILE_CREATE | USN_REASON_FILE_DELETE | USN_REASON_RENAME_NEW_NAME;
     let mut buf = vec![0u8; 1 << 16];
     let (jid, mut usn) = {
-        let g = sh.lock().unwrap();
+        let g = sh.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         (g.jid, g.usn)
     };
     loop {
@@ -316,7 +316,7 @@ fn tail(drive: char, sh: &Mutex<Shared>) {
         }
         let b = &buf[..n as usize];
         usn = i64::from_le_bytes(b[..8].try_into().unwrap());
-        let mut g = sh.lock().unwrap();
+        let mut g = sh.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if b.len() > 8 {
             records(b, |frn, parent, reason, name| {
                 if reason & USN_REASON_FILE_DELETE != 0 {
@@ -345,7 +345,7 @@ fn maintain(drive: char, sh: Arc<Mutex<Shared>>) {
                 r
             }) {
                 Ok((idx, j)) => {
-                    *sh.lock().unwrap() = Shared { idx, jid: j.UsnJournalID, usn: j.NextUsn, dirty: true };
+                    *sh.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Shared { idx, jid: j.UsnJournalID, usn: j.NextUsn, dirty: true };
                     eprintln!("index rebuilt");
                     break;
                 }
@@ -373,7 +373,7 @@ fn load_saved(drive: char, j: &USN_JOURNAL_DATA_V0) -> Option<(Index, i64)> {
 /// Writes the snapshot (temp file + rename, so a crash never leaves a torn file) if anything changed.
 fn save(drive: char, sh: &Mutex<Shared>) {
     let Some(path) = index_path(drive) else { return };
-    let mut g = sh.lock().unwrap();
+    let mut g = sh.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if !g.dirty {
         return;
     }
@@ -539,7 +539,7 @@ fn serve(drive: char, allow: Option<String>) -> Result<(), String> {
             if let Ok(n) = f.read(&mut buf) {
                 let terms = split_terms(&String::from_utf8_lossy(&buf[..n]));
                 if !terms.is_empty() {
-                    let out = render(&idx.lock().unwrap().idx, drive, &terms);
+                    let out = render(&idx.lock().unwrap_or_else(std::sync::PoisonError::into_inner).idx, drive, &terms);
                     let _ = f.write_all(out.as_bytes());
                     let _ = f.sync_all(); // FlushFileBuffers: wait until the client has read the reply
                 }

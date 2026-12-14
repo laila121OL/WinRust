@@ -521,8 +521,41 @@ mod diag_tests {
     }
 }
 
-/// Завершает процесс (TerminateProcess).
+/// Критический процесс: завершение роняет Windows (BSOD CRITICAL_PROCESS_DIED). Либо имя из data::CRITICAL,
+/// либо у процесса включён ProcessBreakOnTermination (класс 29; узнать это не можем: считаем, что нет).
+fn is_critical(h: HANDLE) -> bool {
+    use winapi::um::winbase::QueryFullProcessImageNameW;
+    let mut buf = [0u16; 520];
+    let mut n = buf.len() as u32;
+    let by_name = unsafe { QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut n) } != 0 && {
+        let path = String::from_utf16_lossy(&buf[..n as usize]);
+        let base = path.rsplit(['\\', '/']).next().unwrap_or("").to_ascii_lowercase();
+        crate::data::CRITICAL.contains(&base.as_str())
+    };
+    by_name || break_on_termination(h)
+}
+
+fn break_on_termination(h: HANDLE) -> bool {
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn NtQueryInformationProcess(h: HANDLE, class: u32, info: *mut u32, len: u32, ret: *mut u32) -> i32;
+    }
+    let (mut v, mut n) = (0u32, 0u32);
+    unsafe { NtQueryInformationProcess(h, 29, &mut v, 4, &mut n) >= 0 && v != 0 }
+}
+
+/// Завершает процесс (TerminateProcess). Критические процессы не трогает (false): проверка здесь, а не у вызывающих,
+/// чтобы её нельзя было обойти из boost.rs и правил.
 pub fn kill(pid: u32) -> bool {
-    use winapi::um::{processthreadsapi::TerminateProcess, winnt::PROCESS_TERMINATE};
-    with_proc(pid, PROCESS_TERMINATE, |h| unsafe { TerminateProcess(h, 1) != 0 }).unwrap_or(false)
+    use winapi::um::{
+        processthreadsapi::TerminateProcess,
+        winnt::{PROCESS_QUERY_INFORMATION, PROCESS_TERMINATE},
+    };
+    if pid <= 4 {
+        return false; // Idle и System
+    }
+    with_proc(pid, PROCESS_TERMINATE | PROCESS_QUERY_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION, |h| unsafe {
+        !is_critical(h) && TerminateProcess(h, 1) != 0
+    })
+    .unwrap_or(false)
 }
